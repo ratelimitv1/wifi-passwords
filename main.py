@@ -43,12 +43,16 @@ def get_profiles() -> list:
     try:
         result = subprocess.run(
             ["netsh", "wlan", "show", "profiles"],
-            capture_output=True, text=True, stderr=subprocess.DEVNULL
+            capture_output=True, text=True, encoding="utf-8", errors="ignore"
         )
         output = result.stdout
-        profiles = re.findall(r"All User Profile\s*:\s*(.*)", output)
+        profiles = re.findall(r"(?:All User Profile|Tous les utilisateurs)\s*:\s*(.+)", output)
+        if not profiles:
+            # Fallback: match any line with " : " after "Profile"
+            profiles = re.findall(r"Profile\s*:\s*(.+)", output)
         return [p.strip() for p in profiles if p.strip()]
-    except Exception:
+    except Exception as e:
+        log("DBG", f"Error reading profiles | {str(e)[:40]}")
         return []
 
 def get_password(profile: str) -> dict:
@@ -61,28 +65,27 @@ def get_password(profile: str) -> dict:
     }
     
     try:
-        output = subprocess.check_output(
+        proc = subprocess.run(
             ["netsh", "wlan", "show", "profile", profile, "key=clear"],
-            text=True, stderr=subprocess.DEVNULL
+            capture_output=True, text=True, encoding="utf-8", errors="ignore"
         )
+        output = proc.stdout
         
         # Extract password
-        pwd_match = re.search(r"Key Content\s*:\s*(.*)", output)
+        pwd_match = re.search(r"Key Content\s*:\s*(.+)", output)
         if pwd_match:
             result["password"] = pwd_match.group(1).strip()
         
         # Extract authentication type
-        auth_match = re.search(r"Authentication\s*:\s*(.*)", output)
+        auth_match = re.search(r"Authentication\s*:\s*(.+)", output)
         if auth_match:
             result["auth"] = auth_match.group(1).strip()
         
         # Extract cipher
-        cipher_match = re.search(r"Cipher\s*:\s*(.*)", output)
+        cipher_match = re.search(r"Cipher\s*:\s*(.+)", output)
         if cipher_match:
             result["cipher"] = cipher_match.group(1).strip()
         
-    except subprocess.CalledProcessError:
-        pass
     except Exception:
         pass
     
