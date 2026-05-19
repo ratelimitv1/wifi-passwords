@@ -41,10 +41,11 @@ def log(log_type: str, message: str):
 def get_profiles() -> list:
     """Get all saved WiFi profile names."""
     try:
-        output = subprocess.check_output(
+        result = subprocess.run(
             ["netsh", "wlan", "show", "profiles"],
-            capture_output=False, text=True, stderr=subprocess.DEVNULL
+            capture_output=True, text=True, stderr=subprocess.DEVNULL
         )
+        output = result.stdout
         profiles = re.findall(r"All User Profile\s*:\s*(.*)", output)
         return [p.strip() for p in profiles if p.strip()]
     except Exception:
